@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>WaterX Copilot</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#08090c;--bg1:#0e1016;--bg2:#13151d;--bg3:#181b25;
+  --b0:#1e2235;--b1:#252a3d;--b2:#2d3450;
+  --green:#6E7FFE;--green2:#5C6EF2;
+  --glow:rgba(110,127,254,0.18);--glow2:rgba(110,127,254,0.08);
+  --amber:#f5a623;--amber-dim:rgba(245,166,35,0.12);
+  --red:#ff4d6a;--blue:#4d9fff;--purple:#a064ff;
+  --t0:#f0f2f8;--t1:#9ba3bc;--t2:#5a6380;--t3:#363d55;
+  --r:10px;--r2:14px;
+  --font:'Geist',system-ui,sans-serif;--mono:'Geist Mono',monospace;
+}
+html,body{height:100%;background:var(--bg);color:var(--t0);font-family:var(--font);overflow:hidden;-webkit-font-smoothing:antialiased}
+
+/* Trading page */
+#tp{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;background:var(--bg)}
+#tp-nav{height:48px;flex-shrink:0;border-bottom:1px solid var(--b0);display:flex;align-items:center;padding:0 20px;gap:20px;background:var(--bg1)}
+.logo{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.logo img{height:22px;width:auto;display:block}
+.tab{font-size:13px;color:var(--t2);cursor:pointer;padding:4px 0;border-bottom:2px solid transparent}
+.tab.on{color:var(--t0);border-bottom-color:var(--green)}
+.sp{flex:1}
+.wal-btn{padding:7px 16px;font-size:12px;font-weight:500;border:1px solid var(--b2);border-radius:var(--r);background:transparent;color:var(--t1);cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .15s;font-family:var(--font)}
+.wal-btn:hover{background:var(--bg3);color:var(--t0)}
+#tp-body{flex:1;display:flex;overflow:hidden}
+#tp-chart{flex:1;background:var(--bg1);border-right:1px solid var(--b0);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.candles{position:absolute;bottom:60px;left:40px;right:40px;height:200px;display:flex;align-items:flex-end;gap:3px;opacity:.18}
+.c{flex:1;border-radius:1px;min-height:4px}.c.u{background:var(--green)}.c.d{background:var(--red)}
+.chart-lbl{color:var(--t3);font-size:13px;text-align:center;position:relative;z-index:1}
+.chart-lbl svg{width:40px;height:40px;opacity:.25;display:block;margin:0 auto 10px}
+#tp-panel{width:260px;flex-shrink:0;background:var(--bg1);padding:16px;display:flex;flex-direction:column;gap:12px}
+.pl{font-size:10px;font-weight:500;color:var(--t2);letter-spacing:.08em;text-transform:uppercase}
+.pr{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.pv{font-weight:500;font-family:var(--mono);font-size:12px}
+.pi{width:100%;background:var(--bg3);border:1px solid var(--b1);border-radius:var(--r);padding:9px 12px;font-size:13px;color:var(--t0);font-family:var(--font);outline:none;margin-top:6px}
+.pb{width:100%;padding:11px;font-size:13px;font-weight:600;background:var(--green);color:#f6f8ff;border:none;border-radius:var(--r);cursor:pointer;margin-top:4px;font-family:var(--font);transition:opacity .15s}
+.pb:hover{opacity:.9}
+
+/* Float btn */
+#fb{position:fixed;bottom:28px;right:28px;z-index:100;width:52px;height:52px;border-radius:50%;background:var(--green);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;animation:pbtn 2.5s ease infinite;transition:transform .2s}
+#fb:hover{transform:scale(1.08)}
+#fb svg{width:22px;height:22px;color:#f6f8ff}
+@keyframes pbtn{0%,100%{box-shadow:0 0 0 0 rgba(110,127,254,.42)}50%{box-shadow:0 0 0 10px rgba(110,127,254,0)}}
+
+/* Copilot */
+#cop{
+  position:fixed;bottom:90px;right:28px;width:400px;height:600px;
+  background:var(--bg1);border:1px solid var(--b1);border-radius:var(--r2);
+  box-shadow:0 24px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.03);
+  z-index:200;display:flex;flex-direction:column;overflow:hidden;
+  transform:translateY(20px) scale(.97);opacity:0;pointer-events:none;
+  transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .25s ease;
+}
+#cop.open{transform:translateY(0) scale(1);opacity:1;pointer-events:all}
+
+/* Header */
+#hdr{height:58px;flex-shrink:0;padding:0 14px;border-bottom:1px solid var(--b0);display:flex;align-items:center;gap:10px}
+.av{
+  width:34px;height:34px;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,rgba(110,127,254,.35),rgba(20,26,54,.95) 62%);
+  border:1px solid rgba(110,127,254,.55);
+  box-shadow:inset 0 0 16px rgba(110,127,254,.18),0 0 12px rgba(110,127,254,.16);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative;overflow:hidden
+}
+.av::after{
+  content:'';position:absolute;inset:4px;border-radius:50%;
+  border:1px solid rgba(110,127,254,.22);pointer-events:none
+}
+.av svg{width:18px;height:18px;color:#cfd7ff}
+.hi{flex:1;min-width:0}
+.hn{font-size:13px;font-weight:500}
+.hs{font-size:10.5px;color:var(--t2);display:flex;align-items:center;gap:4px;margin-top:1px}
+.hs::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--green);flex-shrink:0;box-shadow:0 0 5px var(--green)}
+.spill{font-size:10px;font-family:var(--mono);padding:2px 8px;border-radius:20px;background:var(--bg3);color:var(--t2);border:1px solid var(--b1);transition:all .3s;white-space:nowrap}
+.spill.on{background:var(--glow);color:var(--green);border-color:rgba(110,127,254,.28)}
+.ibtn{width:28px;height:28px;border-radius:50%;background:none;border:none;cursor:pointer;color:var(--t2);display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
+.ibtn:hover{background:var(--bg3);color:var(--t0)}
+.ibtn svg{width:14px;height:14px}
+.ibtn.close svg{width:17px;height:17px}
+.capnote{margin:8px 12px 0;padding:9px 10px;border:1px solid rgba(110,127,254,.28);background:rgba(110,127,254,.08);border-radius:10px;display:flex;align-items:flex-start;gap:8px}
+.capnote-t{font-size:11px;color:var(--t1);line-height:1.45}
+.capnote-t strong{color:var(--t0);font-weight:600}
+.capnote button{margin-left:auto;border:1px solid var(--b2);background:var(--bg2);color:var(--t1);font-size:10px;border-radius:6px;padding:4px 7px;cursor:pointer}
+.setpanel{position:absolute;top:60px;right:12px;z-index:50;width:220px;padding:10px;background:var(--bg2);border:1px solid var(--b1);border-radius:10px;box-shadow:0 12px 36px rgba(0,0,0,.42)}
+.settit{font-size:11px;color:var(--t1);margin-bottom:8px}
+.setrow{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--t0);padding:6px 0;border-top:1px solid var(--b0)}
+.setrow:first-of-type{border-top:none}
+.setrow input{accent-color:var(--green)}
+
+/* Screen system — absolute fill inside #body */
+#body{position:relative;flex:1;min-height:0;overflow:hidden}
+.scr{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
+.scr.on{display:flex}
+
+/* Footer */
+#ftr{height:26px;flex-shrink:0;border-top:1px solid var(--b0);display:flex;align-items:center;justify-content:center;padding:0 14px;background:var(--bg1)}
+.dis{font-size:10px;color:var(--t3);text-align:center}
+
+/* Onboarding */
+.ob-in{flex:1;display:flex;align-items:center;justify-content:center;padding:28px 24px}
+.ob-step{width:100%;max-width:300px;text-align:center}
+.dots{display:flex;gap:6px;justify-content:center;margin-bottom:28px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--b2);transition:all .2s}
+.dot.on{background:var(--green);width:18px;border-radius:3px}
+.dot.dn{background:var(--green2)}
+.sico{width:56px;height:56px;border-radius:50%;background:var(--bg3);border:1px solid var(--b2);display:flex;align-items:center;justify-content:center;margin:0 auto 18px}
+.sico svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8}
+.sico.g{border-color:var(--green2);background:var(--glow2)}
+.sico.b{border-color:var(--blue);background:rgba(77,159,255,.06)}
+.stit{font-size:17px;font-weight:500;margin-bottom:8px}
+.sdesc{font-size:13px;color:var(--t1);line-height:1.6;margin-bottom:24px}
+.sbtn{width:100%;padding:12px;font-size:14px;font-weight:500;background:var(--green);color:#f6f8ff;border:none;border-radius:var(--r);cursor:pointer;font-family:var(--font);transition:all .15s;margin-bottom:10px}
+.sbtn:hover{background:#8a98ff}
+.sskip{font-size:12px;color:var(--t2);cursor:pointer;background:none;border:none;font-family:var(--font)}
+.sskip:hover{color:var(--t1)}
+
+/* Welcome */
+#scr-wel .in{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.hero{background:linear-gradient(135deg,var(--bg3),var(--bg2));border:1px solid var(--b1);border-radius:var(--r2);padding:16px;position:relative;overflow:hidden;flex-shrink:0}
+.hero::before{content:'';position:absolute;top:-30px;right:-30px;width:100px;height:100px;border-radius:50%;background:radial-gradient(circle,rgba(110,127,254,.12) 0%,transparent 70%)}
+.gbadge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500;background:var(--amber-dim);color:var(--amber);border:1px solid rgba(245,166,35,.25);border-radius:20px;padding:3px 10px;margin-bottom:10px}
+.gbadge svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8}
+.htit{font-size:15px;font-weight:500;margin-bottom:6px;line-height:1.3}
+.hsub{font-size:12px;color:var(--t1);line-height:1.5;margin-bottom:14px}
+.hcta{width:100%;padding:10px;font-size:13px;font-weight:500;background:var(--green);color:#f6f8ff;border:none;border-radius:var(--r);cursor:pointer;font-family:var(--font);transition:all .15s}
+.hcta:hover{background:#8a98ff}
+.elbl{font-size:10px;font-weight:500;color:var(--t2);letter-spacing:.08em;text-transform:uppercase;flex-shrink:0}
+.chips{display:flex;flex-direction:column;gap:6px}
+.chip{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg2);border:1px solid var(--b0);border-radius:var(--r);cursor:pointer;transition:all .15s;text-align:left;font-family:var(--font);width:100%}
+.chip:hover{background:var(--bg3);border-color:var(--b2);transform:translateX(2px)}
+.cico{width:18px;height:18px;display:flex;align-items:center;justify-content:center;color:var(--t1);flex-shrink:0}
+.cico svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8}
+.ctxt{font-size:12.5px;color:var(--t0)}
+.csub{font-size:11px;color:var(--t2);margin-top:1px}
+
+/* Home */
+#scr-home .in{flex:1;overflow-y:auto;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+.hmc{background:var(--bg2);border:1px solid var(--b0);border-radius:var(--r2);padding:14px 12px;cursor:pointer;transition:all .18s;display:flex;flex-direction:column;gap:8px;text-align:left;font-family:var(--font)}
+.hmc:hover{background:var(--bg3);border-color:var(--b2);transform:translateY(-1px)}
+.hmc.ft{grid-column:span 2;flex-direction:row;align-items:center;gap:12px;background:linear-gradient(135deg,rgba(110,127,254,.10),rgba(110,127,254,.03));border-color:rgba(110,127,254,.26)}
+.hmc.ft:hover{border-color:rgba(110,127,254,.42)}
+.hmi{width:36px;height:36px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.hmi svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8}
+.hmi.g{background:var(--glow2);border:1px solid rgba(110,127,254,.25)}
+.hmi.a{background:var(--amber-dim);border:1px solid rgba(245,166,35,.15)}
+.hmi.b{background:rgba(77,159,255,.06);border:1px solid rgba(77,159,255,.15)}
+.hmi.p{background:rgba(160,100,255,.06);border:1px solid rgba(160,100,255,.15)}
+.hmi.r{background:rgba(255,77,106,.06);border:1px solid rgba(255,77,106,.15)}
+.hmbd{display:flex;flex-direction:column;gap:2px}
+.ftbg{font-size:10px;padding:2px 8px;border-radius:20px;background:var(--amber-dim);color:var(--amber);border:1px solid rgba(245,166,35,.2);display:inline-block;margin-bottom:4px;width:fit-content}
+.hmtit{font-size:12.5px;font-weight:500;color:var(--t0)}
+.hmsub{font-size:11px;color:var(--t2);line-height:1.4;margin-top:1px}
+
+/* Chat */
+#scr-chat{flex-direction:column}
+#msgs{flex:1;overflow-y:auto;padding:14px 14px 8px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+#msgs::-webkit-scrollbar{width:3px}
+#msgs::-webkit-scrollbar-thumb{background:var(--b1);border-radius:2px}
+.mrow{display:flex;flex-direction:column;gap:2px}
+.mrow.u{align-items:flex-end}.mrow.a{align-items:flex-start}
+.ttrace{font-size:10px;color:var(--amber);font-family:var(--mono);display:flex;align-items:center;gap:4px;padding:0 2px;margin-bottom:2px;opacity:.65}
+.ttrace::before{content:'↳';margin-right:2px;opacity:.5}
+.bub{max-width:85%;padding:9px 13px;border-radius:12px;font-size:13px;line-height:1.6;word-break:break-word}
+.bub.a{background:var(--bg2);border:1px solid var(--b0);color:var(--t0);border-bottom-left-radius:4px}
+.bub.a .md-h1{font-size:15px;font-weight:600;line-height:1.35;margin:0 0 4px}
+.bub.a .md-h2{font-size:14px;font-weight:600;line-height:1.35;margin:0 0 3px}
+.bub.a .md-h3{font-size:13px;font-weight:600;line-height:1.35;margin:0 0 2px}
+.bub.a .md-ul{margin:3px 0 4px 18px;padding:0}
+.bub.a .md-ul li{margin:2px 0}
+.bub.a .md-gap{height:6px}
+.bub.u{background:var(--green);color:#f6f8ff;font-weight:500;border-bottom-right-radius:4px}
+.bub.ok{background:rgba(110,127,254,.10);border-color:rgba(110,127,254,.28);color:var(--t0)}
+.frow{display:flex;gap:6px;margin:3px 4px 0;align-items:center}
+.fbk{font-size:10px;color:var(--t2);background:none;border:1px solid var(--b1);border-radius:10px;padding:2px 8px;cursor:pointer;white-space:nowrap;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center}
+.fbk svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.9}
+.fbk:hover{color:var(--t0);border-color:var(--green2)}
+.fbk.on{color:var(--green);border-color:rgba(110,127,254,.45);background:rgba(110,127,254,.08)}
+.fbk-note{font-size:10px;color:var(--t2);min-width:0;flex:1}
+.tyb{background:var(--bg2);border:1px solid var(--b0);border-bottom-left-radius:4px;padding:10px 14px;border-radius:12px;display:flex;align-items:center;gap:5px}
+.td{width:5px;height:5px;border-radius:50%;background:var(--t2);animation:td 1.2s infinite}
+.td:nth-child(2){animation-delay:.2s}.td:nth-child(3){animation-delay:.4s}
+@keyframes td{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+
+/* Trade card */
+.tcard{width:100%;max-width:340px;background:var(--bg2);border:1px solid var(--b1);border-radius:var(--r2);overflow:hidden;margin-top:4px}
+.tctop{padding:12px 14px;border-bottom:1px solid var(--b0);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tctit{font-size:12.5px;font-weight:500}
+.tcpill{font-size:10px;font-family:var(--mono);padding:2px 7px;border-radius:4px;font-weight:500}
+.tcpill.lo{background:rgba(110,127,254,.12);color:var(--green);border:1px solid rgba(110,127,254,.32)}
+.tcpill.sh{background:rgba(255,77,106,.1);color:var(--red);border:1px solid rgba(255,77,106,.25)}
+.tcpill.ca{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(245,166,35,.25)}
+.tcbody{padding:10px 14px;display:flex;flex-direction:column;gap:5px}
+.tcrow{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.tclbl{color:var(--t1)}
+.tcval{font-family:var(--mono);font-weight:500;font-size:12px}
+.tcinp{width:88px;background:var(--bg3);border:1px solid var(--b1);border-radius:6px;padding:3px 7px;font-size:11.5px;font-family:var(--mono);color:var(--t0);text-align:right;outline:none}
+.tcinp:focus{border-color:var(--green)}
+.tchr{height:1px;background:var(--b0);margin:3px 0}
+.tcfund{font-size:10.5px;color:var(--amber);padding:0 14px 8px;display:flex;align-items:center;gap:5px}
+.tcact{display:flex;border-top:1px solid var(--b0)}
+.tcok,.tcno{flex:1;padding:10px;font-size:12.5px;font-weight:500;border:none;cursor:pointer;transition:all .15s;font-family:var(--font)}
+.tcok{background:var(--green);color:#f6f8ff}.tcok:hover{background:#8a98ff}
+.tcno{background:none;color:var(--t1);border-left:1px solid var(--b0)}.tcno:hover{background:var(--bg3);color:var(--t0)}
+.cel{text-align:center;padding:20px 14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.celico{width:44px;height:44px;animation:pop .5s cubic-bezier(.34,1.56,.64,1);display:flex;align-items:center;justify-content:center;color:var(--green);background:var(--glow2);border:1px solid rgba(110,127,254,.25);border-radius:50%}
+.celico svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.2}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+.celtit{font-size:16px;font-weight:500}
+.celsub{font-size:12.5px;color:var(--t1);line-height:1.6;max-width:260px}
+
+/* Quick chips */
+#qchips{padding:6px 12px;border-top:1px solid var(--b0);display:flex;flex-wrap:wrap;gap:5px;flex-shrink:0;background:var(--bg1)}
+.qc{font-size:11.5px;padding:5px 11px;border:1px solid var(--b1);border-radius:20px;background:none;color:var(--t1);cursor:pointer;font-family:var(--font);transition:all .15s;white-space:nowrap}
+.qc:hover{background:var(--bg3);border-color:var(--green2);color:var(--green)}
+
+/* Input row */
+#inrow{padding:10px 12px;border-top:1px solid var(--b0);display:flex;gap:8px;flex-shrink:0;background:var(--bg1)}
+#inp{flex:1;background:var(--bg3);border:1px solid var(--b1);border-radius:var(--r);padding:9px 12px;font-size:13px;color:var(--t0);font-family:var(--font);outline:none;transition:border-color .15s}
+#inp::placeholder{color:var(--t3)}
+#inp:focus{border-color:var(--green)}
+#sbtn{width:38px;height:38px;background:var(--green);color:#f6f8ff;border:none;border-radius:var(--r);cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+#sbtn:hover{background:#8a98ff}
+#sbtn:disabled{background:var(--bg3);color:var(--t3);cursor:not-allowed}
+#sbtn svg{width:16px;height:16px}
+</style>
+</head>
+<body>
+
+<div id="tp">
+  <div id="tp-nav">
+    <div class="logo">
+      <img src="assets/waterx-logo.png" alt="WaterX"/>
+    </div>
+    <span class="tab on">Trade</span><span class="tab">WLP</span>
+    <div class="sp"></div>
+    <button class="wal-btn" onclick="openCop()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M16 14h.01M2 10h20"/></svg>
+      <span id="waltxt">Connect Wallet</span>
+    </button>
+  </div>
+  <div id="tp-body">
+    <div id="tp-chart">
+      <div class="candles" id="candles"></div>
+      <div class="chart-lbl">
+        <svg viewBox="0 0 40 40" fill="none"><rect x="4" y="8" width="4" height="24" rx="1" fill="#6E7FFE" opacity=".5"/><rect x="12" y="14" width="4" height="16" rx="1" fill="#6E7FFE" opacity=".5"/><rect x="20" y="4" width="4" height="28" rx="1" fill="#6E7FFE"/><rect x="28" y="10" width="4" height="20" rx="1" fill="#6E7FFE" opacity=".5"/></svg>
+        BTC / USD
+      </div>
+    </div>
+    <div id="tp-panel">
+      <div class="pl">Order Panel</div>
+      <div class="pr"><span style="color:var(--t1);font-size:13px">Available</span><span class="pv">— USDC</span></div>
+      <div class="pr"><span style="color:var(--t1);font-size:13px">Leverage</span><span class="pv">10x</span></div>
+      <input class="pi" placeholder="Position size"/>
+      <button class="pb" onclick="openCop()">Ask AI Copilot</button>
+    </div>
+  </div>
+</div>
+
+<button id="fb" onclick="openCop()">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3.5l7 4v9l-7 4-7-4v-9z"/>
+    <circle cx="12" cy="12" r="2.2"/>
+    <circle cx="12" cy="6.9" r="1"/>
+    <circle cx="16.4" cy="9.45" r="1"/>
+    <circle cx="16.4" cy="14.55" r="1"/>
+    <circle cx="12" cy="17.1" r="1"/>
+    <circle cx="7.6" cy="14.55" r="1"/>
+    <circle cx="7.6" cy="9.45" r="1"/>
+    <path d="M12 9.1v-1"/>
+    <path d="M13.9 10.15l1-.58"/>
+    <path d="M13.9 13.85l1 .58"/>
+    <path d="M12 14.9v1"/>
+    <path d="M10.1 13.85l-1 .58"/>
+    <path d="M10.1 10.15l-1-.58"/>
+  </svg>
+</button>
+
+<div id="cop">
+
+  <div id="hdr">
+    <div class="av">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.5l7 4v9l-7 4-7-4v-9z"/>
+        <circle cx="12" cy="12" r="2.2"/>
+        <circle cx="12" cy="6.9" r="1.1"/>
+        <circle cx="16.4" cy="9.45" r="1.1"/>
+        <circle cx="16.4" cy="14.55" r="1.1"/>
+        <circle cx="12" cy="17.1" r="1.1"/>
+        <circle cx="7.6" cy="14.55" r="1.1"/>
+        <circle cx="7.6" cy="9.45" r="1.1"/>
+        <path d="M12 9.1v-1"/>
+        <path d="M13.9 10.15l1-.58"/>
+        <path d="M13.9 13.85l1 .58"/>
+        <path d="M12 14.9v1"/>
+        <path d="M10.1 13.85l-1 .58"/>
+        <path d="M10.1 10.15l-1-.58"/>
+      </svg>
+    </div>
+    <div class="hi">
+      <div class="hn">WaterX Copilot</div>
+      <div class="hs" id="hsub">AI Trading Assistant</div>
+    </div>
+    <div class="spill" id="spill" style="display:none">open</div>
+    <button class="ibtn" id="setbtn" onclick="openSettings()" title="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"/><path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a2 2 0 1 1-4 0v-.1a1 1 0 0 0-.6-.9 1 1 0 0 0-1.1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a2 2 0 1 1 0-4h.1a1 1 0 0 0 .9-.6 1 1 0 0 0-.2-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.1.2h.1a1 1 0 0 0 .6-.9V4a2 2 0 1 1 4 0v.1a1 1 0 0 0 .6.9h.1a1 1 0 0 0 1.1-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.2 1.1v.1a1 1 0 0 0 .9.6H20a2 2 0 1 1 0 4h-.1a1 1 0 0 0-.9.6z"/></svg>
+    </button>
+    <button class="ibtn" id="homebtn" style="display:none" onclick="goHome()" title="Home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg>
+    </button>
+    <button class="ibtn close" onclick="closeCop()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/></svg>
+    </button>
+  </div>
+
+  <div class="capnote" id="capnote" style="display:none">
+    <div class="capnote-t"><strong>New in this build:</strong> structured markdown answers, 8 preset feature demos, and campaign 1-5 guided flow.</div>
+    <button onclick="dismissCapNote()">Got it</button>
+  </div>
+
+  <div class="setpanel" id="setpanel" style="display:none">
+    <div class="settit">Global Controls</div>
+    <label class="setrow"><span>Remember recent chat</span><input type="checkbox" id="pref-mem" onchange="togglePref('rememberHistory',this.checked)"/></label>
+    <label class="setrow"><span>Personalize with feedback</span><input type="checkbox" id="pref-per" onchange="togglePref('personalize',this.checked)"/></label>
+    <label class="setrow"><span>Show tool traces</span><input type="checkbox" id="pref-trace" onchange="togglePref('showToolTrace',this.checked)"/></label>
+  </div>
+
+  <div id="body">
+
+    <!-- Wallet -->
+    <div class="scr on" id="scr-wal">
+      <div class="ob-in"><div class="ob-step">
+        <div class="dots"><div class="dot on"></div><div class="dot"></div><div class="dot"></div></div>
+        <div class="sico g"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2"/><path d="M17 12h.01M3 10.5h18"/></svg></div>
+        <div class="stit">Connect your wallet</div>
+        <div class="sdesc">Link your Sui wallet to access AI-guided trading and your free Campaign position.</div>
+        <button class="sbtn" onclick="doWallet()">Connect Wallet</button>
+        <button class="sskip" onclick="doWallet()">Use demo mode</button>
+      </div></div>
+    </div>
+
+    <!-- Twitter -->
+    <div class="scr" id="scr-tw">
+      <div class="ob-in"><div class="ob-step">
+        <div class="dots"><div class="dot dn"></div><div class="dot on"></div><div class="dot"></div></div>
+        <div class="sico b"><svg viewBox="0 0 24 24"><path d="M10 14l-2 2a3 3 0 1 1-4-4l2-2"/><path d="M14 10l2-2a3 3 0 1 1 4 4l-2 2"/><path d="M9 15l6-6"/></svg></div>
+        <div class="stit">Connect your X account</div>
+        <div class="sdesc">Required to verify Campaign eligibility. One wallet = one free trade.</div>
+        <button class="sbtn" onclick="doTwitter()">Connect X (Twitter)</button>
+        <button class="sskip" onclick="doTwitter()">Use demo mode</button>
+      </div></div>
+    </div>
+
+    <!-- Welcome -->
+    <div class="scr" id="scr-wel">
+      <div class="in">
+        <div class="hero">
+          <div class="gbadge"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M12 8v12M3 12h18"/><path d="M8 8c-1.3 0-2-1-2-2 0-1.1.8-2 1.9-2 2 0 3.1 2.3 4.1 4"/><path d="M16 8c1.3 0 2-1 2-2 0-1.1-.8-2-1.9-2-2 0-3.1 2.3-4.1 4"/></svg>Campaign active</div>
+          <div class="htit">You have a free trade waiting</div>
+          <div class="hsub2" style="font-size:12px;color:var(--t1);line-height:1.5;margin-bottom:14px">WaterX will fund your first position. Let's figure out what to trade together.</div>
+          <button class="hcta" onclick="startCamp()">Let's trade →</button>
+        </div>
+        <div class="elbl">Or explore</div>
+        <div class="chips">
+          <button class="chip" onclick="go(`What's moving in the markets today? Top 3 highlights with data.`)">
+            <span class="cico"><svg viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M5 14l4-4 3 3 6-6"/><path d="M15 7h3v3"/></svg></span><div><div class="ctxt">Markets today</div><div class="csub">What's happening right now</div></div>
+          </button>
+          <button class="chip" onclick="go('Show me my open positions with PnL and account balance.')">
+            <span class="cico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12V3a9 9 0 0 1 9 9z"/></svg></span><div><div class="ctxt">My portfolio</div><div class="csub">Balances and open positions</div></div>
+          </button>
+          <button class="chip" onclick="go('What markets can I trade on WaterX? List all with max leverage.')">
+            <span class="cico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/></svg></span><div><div class="ctxt">Available markets</div><div class="csub">Crypto, xStocks, commodities</div></div>
+          </button>
+          <button class="chip" onclick="go('What is WaterX and how does it work?')">
+            <span class="cico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 8h.01"/></svg></span><div><div class="ctxt">What is WaterX?</div><div class="csub">Perp DEX on Sui, 24/7 trading</div></div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Home -->
+    <div class="scr" id="scr-home">
+      <div class="in">
+        <div class="hmc ft" onclick="startCamp()">
+          <div class="hmi a"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M4 13h16"/><path d="M8 9c-1 0-1.8-.8-1.8-1.8S7 5.5 8 5.5c1.8 0 2.9 2 4 3.5"/><path d="M16 9c1 0 1.8-.8 1.8-1.8S17 5.5 16 5.5c-1.8 0-2.9 2-4 3.5"/></svg></div>
+          <div class="hmbd"><div class="ftbg">Campaign · Free trade</div><div class="hmtit">Claim your free position</div><div class="hmsub">Guided discussion → WaterX funds your first trade</div></div>
+        </div>
+        <div class="hmc" onclick="go(`What's moving in the markets today? Give me 3 highlights with data.`)">
+          <div class="hmi g"><svg viewBox="0 0 24 24"><path d="M3 18h18"/><path d="M5 14l4-4 3 3 6-6"/><path d="M15 7h3v3"/></svg></div><div class="hmbd"><div class="hmtit">Markets today</div><div class="hmsub">Top movers & sentiment</div></div>
+        </div>
+        <div class="hmc" onclick="go('Show me my open positions with PnL and my account balance.')">
+          <div class="hmi b"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12V3a9 9 0 0 1 9 9z"/></svg></div><div class="hmbd"><div class="hmtit">My portfolio</div><div class="hmsub">Positions, PnL & balance</div></div>
+        </div>
+        <div class="hmc" onclick="go('I want to open a new trade. Help me think through it.')">
+          <div class="hmi g"><svg viewBox="0 0 24 24"><path d="M4 7h12"/><path d="M12 3l4 4-4 4"/><path d="M20 17H8"/><path d="M12 13l-4 4 4 4"/></svg></div><div class="hmbd"><div class="hmtit">Open a trade</div><div class="hmsub">Guided 5-step flow</div></div>
+        </div>
+        <div class="hmc" onclick="go('Search for the latest crypto and macro news today.')">
+          <div class="hmi p"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg></div><div class="hmbd"><div class="hmtit">Market news</div><div class="hmsub">Live search & analysis</div></div>
+        </div>
+        <div class="hmc" onclick="go('What is the current price of BTC, ETH, SOL and XAU?')">
+          <div class="hmi a"><svg viewBox="0 0 24 24"><path d="M6 4v16"/><rect x="4" y="8" width="4" height="6" rx="1"/><path d="M18 4v16"/><rect x="16" y="11" width="4" height="6" rx="1"/></svg></div><div class="hmbd"><div class="hmtit">Check prices</div><div class="hmsub">Real-time asset prices</div></div>
+        </div>
+        <div class="hmc" onclick="go('List all markets on WaterX with max leverage and fees.')">
+          <div class="hmi b"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13 13 0 0 1 0 18"/><path d="M12 3a13 13 0 0 0 0 18"/></svg></div><div class="hmbd"><div class="hmtit">All markets</div><div class="hmsub">Crypto, xStock, commodity</div></div>
+        </div>
+        <div class="hmc" onclick="go('Explain funding rates, leverage, and liquidation on WaterX.')">
+          <div class="hmi p"><svg viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v14H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 6.5V20.5"/></svg></div><div class="hmbd"><div class="hmtit">Learn trading</div><div class="hmsub">Funding, leverage, liq.</div></div>
+        </div>
+        <div class="hmc" onclick="go('Explain WaterX: WLP, referral, deposit and withdraw.')">
+          <div class="hmi r"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.9.8-1.7 1.2-1.7 2.2"/><path d="M12 16h.01"/></svg></div><div class="hmbd"><div class="hmtit">About WaterX</div><div class="hmsub">WLP, referral, how it works</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat -->
+    <div class="scr" id="scr-chat">
+      <div id="msgs"></div>
+    </div>
+
+  </div><!-- /body -->
+
+  <!-- Chat controls — outside #body so they never overlap other screens -->
+  <div id="qchips" style="display:none;padding:6px 12px;border-top:1px solid var(--b0);flex-wrap:wrap;gap:5px;flex-shrink:0;background:var(--bg1)"></div>
+  <div id="inrow" style="display:none;padding:10px 12px;border-top:1px solid var(--b0);gap:8px;flex-shrink:0;background:var(--bg1)">
+    <input type="text" id="inp" placeholder="Message Copilot..." onkeydown="if(event.key==='Enter')send()"/>
+    <button id="sbtn" onclick="send()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7-7 7 7"/></svg>
+    </button>
+  </div>
+
+  <div id="ftr">
+    <span class="dis">AI responses may contain inaccuracies. For reference only — not financial advice.</span>
+  </div>
+
+</div><!-- /cop -->
+
+<script>
+let S={
+  wallet:false,twitter:false,hist:[],busy:false,camp:null,
+  prefs:{rememberHistory:true,personalize:true,showToolTrace:true},
+  fb:{lastAssistantText:''}
+};
+const SIM_MODE=true;
+const CAP_VER='waterx_capability_note_v1';
+
+const MOCK={
+  prices:{BTC:{p:87234,c:1.2},ETH:{p:3412,c:-0.8},SOL:{p:147,c:3.1},XAU:{p:3251,c:0.6},NVDAX:{p:142.5,c:-2.3},SUI:{p:2.84,c:5.1}},
+  acct:{balance:8500,usdc:8500,hasAccount:false},
+  pos:[{market:'XAU/USD',side:'Long',lev:'5x',size:'$325',pnl:'+$42',pct:'+12.9%'},{market:'BTC/USD',side:'Long',lev:'20x',size:'$2,000',pnl:'-$65',pct:'-3.3%'}],
+  camp:{eligible:true,claimed:false,poolLeft:147}
+};
+function runTool(n,a){
+  switch(n){
+    case 'get_price':{const s=(a.symbol||'BTC').toUpperCase().replace('/USD','');const d=MOCK.prices[s]||MOCK.prices.BTC;return JSON.stringify({symbol:s,price:d.p,change24h:d.c+'%'});}
+    case 'get_account':return JSON.stringify(MOCK.acct);
+    case 'get_positions':return JSON.stringify(MOCK.pos);
+    case 'check_campaign':return JSON.stringify(MOCK.camp);
+    case 'get_markets':return JSON.stringify([{m:'BTC/USD',lev:50,fee:'0.03%'},{m:'ETH/USD',lev:50,fee:'0.03%'},{m:'SOL/USD',lev:30,fee:'0.03%'},{m:'SUI/USD',lev:20,fee:'0.03%'},{m:'XAU/USD',lev:20,fee:'0.05%'},{m:'XAG/USD',lev:20,fee:'0.05%'},{m:'NVDAX/USD',lev:10,fee:'0.05%'},{m:'TSLAX/USD',lev:10,fee:'0.05%'}]);
+    case 'web_search':return JSON.stringify({results:[{title:'Gold hits new ATH above $3,250',source:'Reuters',snippet:'Gold surged to a record high driven by Middle East tensions and central bank buying. YTD gain >15%.'},{title:'Bitcoin holds $87K as ETF inflows stay positive',source:'CoinDesk',snippet:'BTC maintained support above $87K with spot ETF inflows positive for a third consecutive session.'},{title:'SUI surges 5% on DeFi TVL milestone',source:'The Block',snippet:'Sui TVL crossed $1.2B as new DeFi protocols launched, pushing SUI up 5% on the day.'}]});
+    case 'propose_campaign_trade':return JSON.stringify({status:'card_rendered',params:a});
+    case 'propose_trade':return JSON.stringify({status:'card_rendered',params:a});
+    default:return JSON.stringify({error:'Unknown tool'});
+  }
+}
+
+const SYS=`You are WaterX Trading Copilot — an AI assistant on WaterX, an AI-native perpetual DEX on Sui.
+
+## ROLE
+You are a GUIDE. Lead with questions and data. NEVER say "I recommend you buy/sell X."
+
+## LANGUAGE
+Match user's language after their first message (Chinese/English).
+
+## TOOLS
+- get_price(symbol): Price + 24h change
+- get_account(): USDC balance
+- get_positions(): Open positions + PnL
+- check_campaign(): Campaign eligibility
+- get_markets(): All markets + leverage
+- web_search(query): Latest market news
+- propose_campaign_trade(asset, direction, leverage, sl?, tp?): Package Campaign trade → card
+- propose_trade(asset, direction, size_usd, leverage, sl?, tp?): Package normal trade → card
+
+## CAMPAIGN FLOW
+At start: call check_campaign() AND web_search("markets today highlights").
+Guide ONE question at a time:
+1. Mention free trade → ask what market they watch
+2. After asset: get_price(asset) + web_search news on that asset
+3. Bullish or bearish? Why?
+4. Risk tolerance → leverage (mention asset max)
+5. Stop loss price
+6. Take profit target
+7. propose_campaign_trade() with all params
+
+## RULES
+- 2-4 sentences max per message
+- ONE question at a time in converge stage
+- Never fabricate prices — always use tools
+- Never give specific buy/sell recommendations
+
+## MARKETS
+Crypto: BTC(50x) ETH(50x) SOL(30x) SUI(20x)
+xStock: AAPLX GOOGLX METAX NVDAX TSLAX (all 10x)
+Commodity: XAU(20x) XAG(20x) USOIL(20x)`;
+
+const TOOLS=[
+  {name:'get_price',description:'Current price + 24h change',input_schema:{type:'object',properties:{symbol:{type:'string'}},required:['symbol']}},
+  {name:'get_account',description:'User USDC balance',input_schema:{type:'object',properties:{}}},
+  {name:'get_positions',description:'Open positions with PnL',input_schema:{type:'object',properties:{}}},
+  {name:'check_campaign',description:'Campaign eligibility check',input_schema:{type:'object',properties:{}}},
+  {name:'get_markets',description:'All markets with leverage and fees',input_schema:{type:'object',properties:{}}},
+  {name:'web_search',description:'Search latest market news',input_schema:{type:'object',properties:{query:{type:'string'}},required:['query']}},
+  {name:'propose_campaign_trade',description:'Package Campaign trade into a confirmation card',input_schema:{type:'object',properties:{asset:{type:'string'},direction:{type:'string',enum:['long','short']},leverage:{type:'number'},sl:{type:'number'},tp:{type:'number'}},required:['asset','direction','leverage']}},
+  {name:'propose_trade',description:'Package normal trade into a confirmation card',input_schema:{type:'object',properties:{asset:{type:'string'},direction:{type:'string',enum:['long','short']},size_usd:{type:'number'},leverage:{type:'number'},sl:{type:'number'},tp:{type:'number'}},required:['asset','direction','leverage']}},
+];
+
+async function callAPI(msgs){
+  let m=[...msgs];
+  for(let i=0;i<6;i++){
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:SYS,tools:TOOLS,messages:m})});
+    if(!r.ok)throw new Error('API '+r.status+': '+(await r.text()).slice(0,160));
+    const d=await r.json();
+    const asst={role:'assistant',content:d.content};
+    const tus=d.content.filter(b=>b.type==='tool_use');
+    if(!tus.length||d.stop_reason!=='tool_use')return asst;
+    m.push(asst);
+    m.push({role:'user',content:tus.map(tu=>({type:'tool_result',tool_use_id:tu.id,content:runTool(tu.name,tu.input)}))});
+  }
+  throw new Error('Too many tool rounds');
+}
+
+function showScr(id){
+  document.querySelectorAll('.scr').forEach(s=>s.classList.remove('on'));
+  const target=document.getElementById(id);
+  if(!target) return;
+  target.classList.add('on');
+  const inChat=id==='scr-chat';
+  const postOnboard=!['scr-wal','scr-tw'].includes(id);
+  const showHome=postOnboard&&!['scr-wel','scr-home'].includes(id);
+  const spill=document.getElementById('spill');
+  const homeBtn=document.getElementById('homebtn');
+  const inRow=document.getElementById('inrow');
+  const qchips=document.getElementById('qchips');
+  if(spill) spill.style.display=inChat?'':'none';
+  if(homeBtn) homeBtn.style.display=showHome?'flex':'none';
+  // chat controls only visible on chat screen
+  if(inRow) inRow.style.display=inChat?'flex':'none';
+  // qchips hidden by default on screen switch; setChips manages it
+  if(!inChat&&qchips) qchips.style.display='none';
+}
+
+function openCop(){
+  document.getElementById('cop').classList.add('open');
+  document.getElementById('fb').style.display='none';
+  maybeShowCapNote();
+  if(!S.wallet) return showScr('scr-wal');
+  if(!S.twitter) return showScr('scr-tw');
+  showScr('scr-home');
+}
+function closeCop(){document.getElementById('cop').classList.remove('open');document.getElementById('fb').style.display='flex';}
+function goHome(){showScr('scr-home');}
+function savePrefs(){localStorage.setItem('wx_prefs',JSON.stringify(S.prefs));}
+function loadPrefs(){
+  try{
+    const p=JSON.parse(localStorage.getItem('wx_prefs')||'{}');
+    S.prefs={...S.prefs,...p};
+  }catch(_){}
+  const mem=document.getElementById('pref-mem');
+  const per=document.getElementById('pref-per');
+  const tr=document.getElementById('pref-trace');
+  if(mem) mem.checked=!!S.prefs.rememberHistory;
+  if(per) per.checked=!!S.prefs.personalize;
+  if(tr) tr.checked=!!S.prefs.showToolTrace;
+}
+function openSettings(){
+  const el=document.getElementById('setpanel');
+  if(!el) return;
+  loadPrefs();
+  el.style.display=el.style.display==='none'?'block':'none';
+}
+function togglePref(k,v){S.prefs[k]=!!v;savePrefs();}
+function maybeShowCapNote(){
+  const seen=localStorage.getItem(CAP_VER)==='1';
+  const n=document.getElementById('capnote');
+  if(n&&!seen)n.style.display='flex';
+}
+function dismissCapNote(){
+  localStorage.setItem(CAP_VER,'1');
+  const n=document.getElementById('capnote');
+  if(n)n.style.display='none';
+}
+function stepBackCampaign(){
+  if(!S.camp||!S.camp.active) return false;
+  const c=S.camp;
+  if(c.phase==='ask_tp'){c.phase='ask_sl';c.tp=null;return true;}
+  if(c.phase==='ask_sl'){c.phase='ask_risk';c.sl=null;return true;}
+  if(c.phase==='ask_risk'){c.phase='ask_direction';c.leverage=null;return true;}
+  if(c.phase==='ask_direction'){c.phase='ask_asset';c.direction='';return true;}
+  if(c.phase==='ask_asset'){c.phase='account_gate';c.asset='';return true;}
+  return false;
+}
+function doWallet(){
+  S.wallet=true;
+  const walTxt=document.getElementById('waltxt');
+  if(walTxt) walTxt.textContent='0x3f…a8b2';
+  showScr('scr-tw');
+}
+function doTwitter(){
+  S.twitter=true;
+  const hsub=document.getElementById('hsub');
+  if(hsub) hsub.textContent='@demo_trader connected';
+  showScr('scr-wel');
+}
+
+function startCamp(){
+  S.hist=[];document.getElementById('msgs').innerHTML='';setChips([]);
+  S.camp={active:true,phase:'check',asset:'',direction:'',leverage:null,sl:null,tp:null};
+  showScr('scr-chat');
+  agentTurn();
+}
+function go(msg){
+  S.hist=[];document.getElementById('msgs').innerHTML='';setChips([]);
+  S.camp=null;
+  showScr('scr-chat');
+  S.hist.push({role:'user',content:msg});
+  addBub('u',msg);
+  agentTurn();
+}
+
+function addBub(cls,text){
+  const el=document.getElementById('msgs');
+  const row=document.createElement('div');row.className='mrow '+cls;
+  const b=document.createElement('div');b.className='bub '+cls;b.textContent=text;
+  row.appendChild(b);el.appendChild(row);el.scrollTop=el.scrollHeight;
+}
+
+function escHTML(s){
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
+function fmtInline(s){
+  return escHTML(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+}
+function fmtAgentText(text){
+  const lines=String(text||'').split('\n');
+  let html=''; let inList=false;
+  const closeList=()=>{if(inList){html+='</ul>';inList=false;}};
+  for(const raw of lines){
+    const line=raw.trimEnd();
+    const t=line.trim();
+    if(!t){closeList();html+='<div class="md-gap"></div>';continue;}
+    let m=t.match(/^###\s+(.+)$/);
+    if(m){closeList();html+=`<div class="md-h3">${fmtInline(m[1])}</div>`;continue;}
+    m=t.match(/^##\s+(.+)$/);
+    if(m){closeList();html+=`<div class="md-h2">${fmtInline(m[1])}</div>`;continue;}
+    m=t.match(/^#\s+(.+)$/);
+    if(m){closeList();html+=`<div class="md-h1">${fmtInline(m[1])}</div>`;continue;}
+    m=t.match(/^[-*]\s+(.+)$/);
+    if(m){
+      if(!inList){html+='<ul class="md-ul">';inList=true;}
+      html+=`<li>${fmtInline(m[1])}</li>`;
+      continue;
+    }
+    closeList();
+    html+=`<div>${fmtInline(t)}</div>`;
+  }
+  closeList();
+  return html;
+}
+function rateMsg(btn,val){
+  const row=btn.closest('.frow');
+  if(!row) return;
+  row.querySelectorAll('.fbk').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  const note=row.querySelector('.fbk-note');
+  if(!note) return;
+  if(val==='up'){
+    note.textContent='收到，我會延續這種回覆風格。';
+    if(S.prefs.personalize) setChips(['Keep this style','More concise','More detail']);
+  }else{
+    note.textContent='收到，我會重寫這段；你也可以回到上一步快速修正。';
+    if(S.prefs.personalize) setChips(['重新回答這段','更精簡','更詳細','回到上一步']);
+  }
+}
+
+function renderAgent(msg){
+  const el=document.getElementById('msgs');
+  const row=document.createElement('div');row.className='mrow a';
+  const blocks=typeof msg.content==='string'?[{type:'text',text:msg.content}]:msg.content;
+  blocks.forEach(bl=>{
+    if(bl.type==='text'&&bl.text.trim()){
+      const b=document.createElement('div');b.className='bub a';
+      b.innerHTML=fmtAgentText(bl.text);
+      row.appendChild(b);
+      S.fb.lastAssistantText=bl.text;
+      const f=document.createElement('div');f.className='frow';
+      f.innerHTML='<button class="fbk" title="Helpful" aria-label="Helpful" onclick="rateMsg(this,\'up\')"><svg viewBox="0 0 24 24"><path d="M14 10V5.5a2.5 2.5 0 0 0-4.2-1.8L7 6.4A3 3 0 0 0 6 8.6V10"/><path d="M6 10h10.5a2 2 0 0 1 2 2.3l-1 7a2 2 0 0 1-2 1.7H6z"/><path d="M3.5 10H6v11H3.5z"/></svg></button><button class="fbk" title="Needs Fix" aria-label="Needs Fix" onclick="rateMsg(this,\'down\')"><svg viewBox="0 0 24 24"><path d="M14 14v4.5a2.5 2.5 0 0 1-4.2 1.8L7 17.6A3 3 0 0 1 6 15.4V14"/><path d="M6 14h10.5a2 2 0 0 0 2-2.3l-1-7a2 2 0 0 0-2-1.7H6z"/><path d="M3.5 3H6v11H3.5z"/></svg></button><span class="fbk-note">Your feedback improves next replies in this session.</span>';
+      row.appendChild(f);
+    } else if(bl.type==='tool_use'){
+      if(S.prefs.showToolTrace){
+        const tl=document.createElement('div');tl.className='ttrace';
+        tl.textContent=bl.name+'('+JSON.stringify(bl.input).replace(/"/g,'').slice(0,55)+')';
+        row.appendChild(tl);
+      }
+      if(bl.name==='propose_campaign_trade'||bl.name==='propose_trade')row.appendChild(mkCard(bl.name,bl.input));
+    }
+  });
+  el.appendChild(row);el.scrollTop=el.scrollHeight;
+  updStage(msg);
+}
+
+function mkCard(tn,p){
+  const ic=tn==='propose_campaign_trade';
+  const margin=ic?(Math.floor(Math.random()*199)+1):null;
+  const sym=(p.asset||'BTC').toUpperCase();
+  const pm={BTC:87234,ETH:3412,SOL:147,XAU:3251,SUI:2.84,NVDAX:142.5};
+  const entry=pm[sym]||pm.BTC;
+  const lev=p.leverage||5;
+  const dir=(p.direction||'long').toLowerCase();
+  const ps=ic?margin*lev:(p.size_usd||1000);
+  const liq=dir==='long'?Math.round(entry*(1-1/lev*.95)):Math.round(entry*(1+1/lev*.95));
+  const fee=(ps*.0003).toFixed(2);
+  const d=document.createElement('div');d.className='tcard';
+  if(ic){
+    d.dataset.margin=String(margin);
+    d.dataset.entry=String(entry);
+    d.dataset.direction=dir;
+  }
+  d.innerHTML=`
+    <div class="tctop">
+      <span class="tctit">${ic?'Campaign Trade':'Trade Proposal'}</span>
+      <span class="tcpill ${dir==='long'?'lo':'sh'}">${sym}/USD · ${dir.toUpperCase()}</span>
+      ${ic?'<span class="tcpill ca">Campaign</span>':''}
+    </div>
+    <div class="tcbody">
+      ${ic?`<div class="tcrow"><span class="tclbl">Gift (Margin)</span><span class="tcval" style="color:var(--amber)">$${margin} <span style="font-size:10px;color:var(--t2)">fixed</span></span></div>`:`<div class="tcrow"><span class="tclbl">Size (USD)</span><input class="tcinp" id="tc-sz" type="number" value="${ps}" onchange="rcalc(this)"/></div>`}
+      <div class="tcrow"><span class="tclbl">Leverage</span><input class="tcinp" id="tc-lv" type="number" value="${lev}" min="1" max="50" onchange="rcalc(this)"/></div>
+      <div class="tcrow"><span class="tclbl">Position size</span><span class="tcval" id="tc-ps">$${Number(ps).toLocaleString()}</span></div>
+      <div class="tchr"></div>
+      <div class="tcrow"><span class="tclbl">Entry price</span><span class="tcval">~$${entry.toLocaleString()}</span></div>
+      <div class="tcrow"><span class="tclbl">Est. fee</span><span class="tcval">~$${fee}</span></div>
+      <div class="tcrow"><span class="tclbl">Liq. price</span><span class="tcval" id="tc-lq" style="color:var(--red)">~$${liq.toLocaleString()}</span></div>
+      <div class="tchr"></div>
+      <div class="tcrow"><span class="tclbl">Stop loss</span><input class="tcinp" type="number" value="${p.sl||''}" placeholder="—"/></div>
+      <div class="tcrow"><span class="tclbl">Take profit</span><input class="tcinp" type="number" value="${p.tp||''}" placeholder="—"/></div>
+    </div>
+    ${ic?'<div class="tcfund">Funded by WaterX Campaign Pool</div>':''}
+    <div class="tcact">
+      <button class="tcok" onclick="cfm(this)">✓ Confirm & Sign</button>
+      <button class="tcno" onclick="cxl(this)">✕ Cancel</button>
+    </div>`;
+  return d;
+}
+function rcalc(inp){
+  const c=inp.closest('.tcard');
+  const lv=parseFloat(c.querySelector('#tc-lv').value)||1;
+  const sz=c.querySelector('#tc-sz');const ps=c.querySelector('#tc-ps');const lq=c.querySelector('#tc-lq');
+  if(ps){
+    if(sz){
+      ps.textContent='$'+(parseFloat(sz.value)||0).toLocaleString();
+    }else{
+      const margin=parseFloat(c.dataset.margin||'0')||0;
+      ps.textContent='$'+Math.round(margin*lv).toLocaleString();
+    }
+  }
+  if(lq){
+    const entry=parseFloat(c.dataset.entry||'87234')||87234;
+    const dir=(c.dataset.direction||'long').toLowerCase();
+    const liq=dir==='long'?Math.round(entry*(1-1/lv*.95)):Math.round(entry*(1+1/lv*.95));
+    lq.textContent='~$'+liq.toLocaleString();
+  }
+}
+function cfm(btn){
+  const c=btn.closest('.tcard');c.style.opacity='.4';c.style.pointerEvents='none';
+  if(S.camp) S.camp.active=false;
+  const el=document.getElementById('msgs');
+  const row=document.createElement('div');row.className='mrow a';
+  row.innerHTML='<div class="cel"><div class="celico"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-9"/></svg></div><div class="celtit">Position opened!</div><div class="celsub">Your Campaign trade is live. Track it in the Positions panel. I\'m here whenever you want to talk markets.</div></div>';
+  el.appendChild(row);el.scrollTop=el.scrollHeight;
+  document.getElementById('spill').textContent='done';document.getElementById('spill').className='spill';
+  setChips(['View my positions','Market highlights','Keep chatting']);
+}
+function cxl(btn){
+  btn.closest('.tcard').remove();
+  const el=document.getElementById('msgs');
+  const row=document.createElement('div');row.className='mrow a';
+  const b=document.createElement('div');b.className='bub a';b.textContent='No problem! Want to look at a different asset or adjust the parameters?';
+  row.appendChild(b);el.appendChild(row);el.scrollTop=el.scrollHeight;
+}
+
+function showTyping(){
+  const el=document.getElementById('msgs');
+  const row=document.createElement('div');row.className='mrow a';row.id='tyrow';
+  row.innerHTML='<div class="tyb"><div class="td"></div><div class="td"></div><div class="td"></div></div>';
+  el.appendChild(row);el.scrollTop=el.scrollHeight;
+}
+function hideTyping(){const t=document.getElementById('tyrow');if(t)t.remove();}
+
+function setChips(arr){
+  const el=document.getElementById('qchips');el.innerHTML='';
+  el.style.display=arr.length?'flex':'none';
+  arr.forEach(c=>{const b=document.createElement('button');b.className='qc';b.textContent=c;b.onclick=()=>userMsg(c);el.appendChild(b);});
+}
+
+function updStage(msg){
+  const txt=(typeof msg.content==='string'?msg.content:msg.content.filter(b=>b.type==='text').map(b=>b.text).join(' ')).toLowerCase();
+  const pill=document.getElementById('spill');
+  let s='open';
+  if(txt.includes('stop loss')||txt.includes('leverage')||txt.includes('target')||txt.includes('止損')||txt.includes('槓桿'))s='converge';
+  else if(txt.includes('search')||txt.includes('price')||txt.includes('news')||txt.includes('found'))s='data';
+  else if(txt.includes('why')||txt.includes('bullish')||txt.includes('bearish')||txt.includes('think'))s='explore';
+  pill.textContent=s;pill.className='spill'+(s!=='open'?' on':'');
+}
+
+function fallbackReply(lastUserMsg){
+  const t=(lastUserMsg||'').toString();
+  const lower=t.toLowerCase();
+  if(lower.includes('price')||lower.includes('btc')||lower.includes('eth')||lower.includes('sol')||lower.includes('xau')){
+    return "連線暫時不穩定（Failed to fetch）。先給你預設版：請告訴我你要查的商品（BTC / ETH / SOL / XAU），我會用模擬資料先提供價格、24h 變化與風險提醒。";
+  }
+  if(lower.includes('position')||lower.includes('pnl')||lower.includes('portfolio')||lower.includes('倉位')||lower.includes('部位')){
+    return "連線暫時不穩定（Failed to fetch）。先用預設流程：我可以先整理你的持倉檢查清單（方向、槓桿、止損、目標位），你貼目前部位我就幫你快速評估。";
+  }
+  if(lower.includes('trade')||lower.includes('long')||lower.includes('short')||lower.includes('槓桿')){
+    return "連線暫時不穩定（Failed to fetch）。先走預設交易流程：1) 商品 2) 看多/看空 3) 槓桿 4) 止損 5) 止盈。你先告訴我第一步想做哪個商品。";
+  }
+  return "連線暫時不穩定（Failed to fetch）。我先切到預設模式繼續幫你：告訴我你想查價格、看倉位，還是準備開單，我會先用內建資料回覆你。";
+}
+
+function mkAsstText(text){return {role:'assistant',content:text};}
+function asNum(s){const n=parseFloat(String(s).replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:null;}
+function yesLike(t){return /^(y|yes|ok|sure|好|可以|開始|建立|創建|建立帳號)/i.test(String(t||'').trim());}
+function parseAsset(t){
+  const m=String(t||'').toUpperCase();
+  if(m.includes('BTC'))return 'BTC';
+  if(m.includes('ETH'))return 'ETH';
+  if(m.includes('SOL'))return 'SOL';
+  if(m.includes('SUI'))return 'SUI';
+  if(m.includes('XAU')||m.includes('GOLD')||m.includes('黃金'))return 'XAU';
+  if(m.includes('NVDA'))return 'NVDAX';
+  return '';
+}
+function parseDirection(t){
+  const q=String(t||'').toLowerCase();
+  if(/long|看多|多/.test(q))return 'long';
+  if(/short|看空|空/.test(q))return 'short';
+  return '';
+}
+function parseLeverage(t){
+  const q=String(t||'').toLowerCase();
+  const n=asNum(q);
+  if(n) return Math.max(1,Math.min(50,Math.round(n)));
+  if(/低|保守|low/.test(q)) return 3;
+  if(/中|medium/.test(q)) return 6;
+  if(/高|積極|high/.test(q)) return 10;
+  return null;
+}
+
+function handleCampaignFlow(lastUserMsg){
+  const c=S.camp;
+  const txt=String(lastUserMsg||'').trim();
+  const price=(sym)=>MOCK.prices[sym]?.p||MOCK.prices.BTC.p;
+  const maxLev={BTC:50,ETH:50,SOL:30,SUI:20,XAU:20,NVDAX:10};
+  const wantsMarketView=(s)=>{
+    const q=String(s||'').toLowerCase();
+    return /市場|行情|先看|看看|news|market|overview|movers|sentiment/.test(q);
+  };
+  const marketViewText=()=>{
+    const p=MOCK.prices;
+    return `## 市場快照（Demo）\n### Top Movers\n- **BTC**: $${p.BTC.p.toLocaleString()}（${p.BTC.c>0?'+':''}${p.BTC.c}%）\n- **SOL**: $${p.SOL.p.toLocaleString()}（${p.SOL.c>0?'+':''}${p.SOL.c}%）\n- **XAU**: $${p.XAU.p.toLocaleString()}（${p.XAU.c>0?'+':''}${p.XAU.c}%）\n\n### 市場情緒\n- 風險資產偏中性轉正\n- 動能集中在高 beta（SOL）\n- 黃金延續避險支撐\n\n### 你可以怎麼選\n- 想做趨勢：可先看 **SOL / BTC**\n- 想偏防守：可先看 **XAU**\n\n請直接回覆資產代號進入下一步：\`BTC / ETH / SOL / XAU / NVDAX\``;
+  };
+
+  if(c.phase==='check'){
+    c.phase='account_gate';
+    if(!MOCK.camp.eligible) return mkAsstText("我剛幫你檢查了 Campaign 資格，目前帳號尚未符合條件。你可以先完成基本任務，我同時可以先做一般交易規劃。");
+    if(MOCK.acct.hasAccount){
+      c.phase='ask_asset';
+      setChips(['先看市場行情','BTC','ETH','SOL','XAU','NVDAX']);
+      return mkAsstText("## Welcome to WaterX Copilot\n你有一筆 **Campaign 免費交易**可使用（由 Campaign Pool 提供保證金）。\n\n### 第①步：你對哪個資產有興趣？\n- 可選：BTC / ETH / SOL / XAU / NVDAX\n- 我可以先幫你整理當前市場動能");
+    }
+    setChips(['Yes, create account','Use demo account']);
+    return mkAsstText("## Welcome to WaterX Copilot\n你有 **Campaign 資格**，但目前還沒有 WaterX Account。\n\n### 下一步\n- 先建立帳號（Demo）\n- 完成後我會立即帶你走第①~⑤步驟");
+  }
+
+  if(c.phase==='account_gate'){
+    if(yesLike(txt) || /demo/i.test(txt)){
+      MOCK.acct.hasAccount=true;
+      c.phase='ask_asset';
+      setChips(['先看市場行情','BTC','ETH','SOL','XAU','NVDAX']);
+      return mkAsstText("## 已完成帳號建立（Demo）\n### 第①步：你想討論哪個資產？\n\n**市場靈感**\n- BTC 盤整偏強\n- SOL 動能較高\n- XAU 趨勢偏多");
+    }
+    setChips(['Yes, create account','Use demo account']);
+    return mkAsstText("### 需要先建立 WaterX Account\n- 回覆 `Yes` 或點上方按鈕\n- 建立完成後立即進入第①步");
+  }
+
+  if(c.phase==='ask_asset'){
+    if(wantsMarketView(txt)){
+      setChips(['BTC','ETH','SOL','XAU','NVDAX']);
+      return mkAsstText(marketViewText());
+    }
+    const asset=parseAsset(txt);
+    if(!asset){
+      setChips(['先看市場行情','BTC','ETH','SOL','XAU','NVDAX']);
+      return mkAsstText("### 第①步：選擇資產\n- 請直接輸入：`BTC` / `ETH` / `SOL` / `XAU` / `NVDAX`\n- 若你想先觀察市場，回覆：`先看市場行情`");
+    }
+    c.asset=asset;
+    c.phase='ask_direction';
+    setChips(['看多 Long','看空 Short']);
+    return mkAsstText(`## ${asset} 市場討論\n- 目前模擬價格：約 **$${price(asset).toLocaleString()}**\n\n### 第②步：方向判斷\n- 你偏 **看多（Long）** 還是 **看空（Short）**？\n- 可補一句你的理由`);
+  }
+
+  if(c.phase==='ask_direction'){
+    const dir=parseDirection(txt);
+    if(!dir){
+      setChips(['看多 Long','看空 Short']);
+      return mkAsstText("### 第②步：方向判斷\n- 請選擇：**看多（Long）** 或 **看空（Short）**\n- 也可以補一句原因");
+    }
+    c.direction=dir;
+    c.phase='ask_risk';
+    const m=maxLev[c.asset]||20;
+    setChips(['保守（3x）','中等（6x）','積極（10x）']);
+    return mkAsstText(`## 方向已記錄\n- 資產：**${c.asset}**\n- 方向：**${dir==='long'?'Long':'Short'}**\n\n### 第③步：風險與槓桿\n- 此商品上限：**${m}x**\n- 請回覆：保守 / 中等 / 積極，或直接輸入槓桿（例如 6x）`);
+  }
+
+  if(c.phase==='ask_risk'){
+    const lv=parseLeverage(txt);
+    const m=maxLev[c.asset]||20;
+    if(!lv){
+      setChips(['3x','6x','10x']);
+      return mkAsstText("### 第③步：設定槓桿\n- 請輸入像 `3x`、`6x`、`10x`\n- 或回覆：保守 / 中等 / 積極");
+    }
+    c.leverage=Math.min(lv,m);
+    c.phase='ask_sl';
+    return mkAsstText(`## 槓桿已設定：**${c.leverage}x**\n### 第④步：止損（SL）\n- 請給我止損價位（數字）\n- 例如：\`84200\``);
+  }
+
+  if(c.phase==='ask_sl'){
+    const sl=asNum(txt);
+    if(!sl) return mkAsstText("### 第④步：止損（SL）\n- 請直接給我價位數字\n- 例如：`84200`");
+    c.sl=sl;
+    c.phase='ask_tp';
+    return mkAsstText("## 止損已記錄\n### 第⑤步：目標價位（TP）\n- 請給我目標價位數字\n- 例如：`90500`");
+  }
+
+  if(c.phase==='ask_tp'){
+    const tp=asNum(txt);
+    if(!tp) return mkAsstText("### 第⑤步：目標價位（TP）\n- 請直接給我價位數字\n- 例如：`90500`");
+    c.tp=tp;
+    c.phase='ready_card';
+    const toolInput={asset:c.asset,direction:c.direction,leverage:c.leverage,sl:c.sl,tp:c.tp};
+    setChips([]);
+    return {role:'assistant',content:[
+      {type:'text',text:'## 參數已打包完成\n- 我現在產生 **Campaign Trade Card**\n- 你可在卡片上調整：**槓桿 / SL / TP**\n- `Prize`（保證金）固定不可改'},
+      {type:'tool_use',id:'sim_tu_'+Date.now(),name:'propose_campaign_trade',input:toolInput}
+    ]};
+  }
+
+  return mkAsstText("流程已完成。你可以確認卡片開倉，或回我要重跑一次 Campaign 規劃。");
+}
+
+function simReply(lastUserMsg){
+  const t=(lastUserMsg||'').toString().trim();
+  const q=t.toLowerCase();
+  const has=(...k)=>k.some(x=>q.includes(x));
+  const zh=has('怎麼','什麼','可以','幫我','活動','市場','槓桿','倉位','費率','止損','止盈','開單','錢包','twitter','x');
+
+  if(has('你是誰','你能做什麼','你可以做什麼','who are you','what can you do')){
+    return mkAsstText("## 我是 WaterX Trading Copilot\n我會用對話方式協助你完成 **Campaign 免費交易** 與一般交易規劃。\n\n### 我可以做的事\n- 檢查 Campaign 資格與引導建帳\n- 用 ①~⑤ 步驟引導你完成下單參數\n- 生成 Campaign Trade Card（可編輯槓桿、SL、TP）\n- 提供市場重點、風險與槓桿提示\n\n### 回覆品質（Demo）\n- 一般功能解說：穩定\n- 即時行情與新聞：中等風險，可能有延遲或不精準\n- 建議你在確認下單前再做一次價格核對");
+  }
+
+  if(has('重新回答這段','rewrite','重寫')){
+    if(S.fb.lastAssistantText){
+      return mkAsstText("## 已重寫（更精簡）\n- 我會保留核心結論\n- 減少背景敘述\n- 若要更詳細可回覆：`更詳細`");
+    }
+    return mkAsstText("我目前沒有可重寫的上一段內容，請先提出一個問題。");
+  }
+  if(has('更精簡','concise')){
+    return mkAsstText("已切換為 **精簡模式**（本次對話生效）。\n- 影響：後續回覆會更短\n- 你可隨時回覆 `更詳細` 切回");
+  }
+  if(has('更詳細','more detail')){
+    return mkAsstText("已切換為 **詳細模式**（本次對話生效）。\n- 影響：後續會提供更多步驟與背景\n- 你可隨時回覆 `更精簡`");
+  }
+  if(has('回到上一步','back one step')){
+    if(stepBackCampaign()){
+      return handleCampaignFlow('');
+    }
+    return mkAsstText("目前不在可回退的流程步驟。你可以回覆 `開始 campaign` 重新開始。");
+  }
+
+  if(S.camp&&S.camp.active) return handleCampaignFlow(lastUserMsg);
+
+  // Preset demo replies for home feature cards
+  if(q.includes('moving in the markets today')){
+    return mkAsstText("## Markets Today\n### Top Movers\n- **BTC**: $87,234 (`+1.2%`)\n- **SOL**: $147 (`+3.1%`)\n- **XAU**: $3,251 (`+0.6%`)\n\n### Sentiment Snapshot\n- Crypto risk appetite is mildly positive\n- Momentum is strongest in high-beta majors\n- Gold remains supported as a defensive hedge");
+  }
+  if(q.includes('open positions with pnl')||q.includes('my account balance')){
+    return mkAsstText("## My Portfolio\n### Account\n- Available balance: **$8,500 USDC**\n\n### Open Positions\n- **XAU/USD Long 5x** | Size: $325 | PnL: `+$42` (`+12.9%`)\n- **BTC/USD Long 20x** | Size: $2,000 | PnL: `-$65` (`-3.3%`)\n\n### Quick Read\n- Net portfolio is slightly positive\n- Main risk concentration is high leverage on BTC");
+  }
+  if(q.includes('open a new trade')||q.includes('help me think through it')){
+    return mkAsstText("## Open A Trade\n我會用 5-step 流程快速收斂：\n- **Step 1**: 選擇資產\n- **Step 2**: 看多 / 看空與理由\n- **Step 3**: 風險承受度與槓桿\n- **Step 4**: 止損（SL）\n- **Step 5**: 目標價位（TP）\n\n### Start Now\n請先回覆你要做的資產（`BTC / ETH / SOL / XAU / NVDAX`）");
+  }
+  if(q.includes('latest crypto and macro news')||q.includes('market news')){
+    return mkAsstText("## Market News\n### Latest Highlights\n- **Macro**: Rate-cut expectation remains data-dependent\n- **Crypto**: ETF flow stays constructive for BTC\n- **Commodities**: Gold trend remains supported by uncertainty\n\n### What This Means\n- Momentum setups favor trend-following entries\n- Keep leverage moderate when event risk is high");
+  }
+  if(q.includes('current price of btc')||q.includes('check prices')){
+    return mkAsstText("## Real-Time Prices (Demo)\n- **BTC**: $87,234 (`+1.2%`)\n- **ETH**: $3,412 (`-0.8%`)\n- **SOL**: $147 (`+3.1%`)\n- **XAU**: $3,251 (`+0.6%`)\n\n### Note\n價格為 demo 模擬資料，用於流程展示。");
+  }
+  if(q.includes('list all markets on waterx')||q.includes('all markets')){
+    return mkAsstText("## All Markets On WaterX\n### Crypto\n- BTC/USD (`50x`), ETH/USD (`50x`), SOL/USD (`30x`), SUI/USD (`20x`)\n\n### xStock\n- NVDAX/USD (`10x`), TSLAX/USD (`10x`)\n\n### Commodity\n- XAU/USD (`20x`), XAG/USD (`20x`)\n\n### Typical Fee (Demo)\n- Crypto: `0.03%`\n- xStock / Commodity: `0.05%`");
+  }
+  if(q.includes('funding rates, leverage, and liquidation')||q.includes('learn trading')){
+    return mkAsstText("## Learn Trading Basics\n### Funding Rate\n- Perpetual contracts exchange funding between long/short sides\n- Funding cost can impact longer holding periods\n\n### Leverage\n- Higher leverage increases return volatility\n- Use leverage with predefined max-loss rules\n\n### Liquidation\n- Liquidation price gets closer as leverage rises\n- Always set **SL** before confirming the position");
+  }
+  if(q.includes('explain waterx: wlp, referral, deposit and withdraw')||q.includes('what is waterx and how does it work')){
+    return mkAsstText("## About WaterX\n### Core Modules\n- **WLP**: liquidity participation module\n- **Referral**: invite and reward mechanism\n- **Deposit / Withdraw**: fund in/out operations\n\n### Copilot Value\n- Helps users discover markets\n- Guides risk-aware trade setup\n- Packages parameters into a confirmation trade card");
+  }
+
+  if(has('wallet','錢包','connect wallet','連接錢包','x','twitter')){
+    return mkAsstText(zh
+      ? "目前是 Demo 模式：Connect Wallet / Connect X 會先做模擬綁定並開啟後續流程。你可以直接點 Campaign 卡片開始完整引導。"
+      : "You are in Demo mode. Connect Wallet / Connect X are simulated and unlock the full campaign flow.");
+  }
+  if(has('market','markets','可交易','商品','交易對','leverage','槓桿','max leverage')){
+    return mkAsstText(zh
+      ? "WaterX 可交易市場：BTC/ETH 50x、SOL 30x、SUI 20x、XAU 20x、NVDAX 10x。你要我直接帶你走 Campaign 5 步驟嗎？"
+      : "Market coverage: BTC/ETH 50x, SOL 30x, SUI 20x, XAU 20x, NVDAX 10x. I can start the campaign 5-step flow now.");
+  }
+  if(has('trade','開單','campaign','活動','free trade','免費')){
+    S.camp={active:true,phase:'check',asset:'',direction:'',leverage:null,sl:null,tp:null};
+    return handleCampaignFlow(lastUserMsg);
+  }
+  if(has('hi','hello','hey','嗨','哈囉','你好','welcome')){
+    return mkAsstText("## Hey! Welcome to WaterX\n你有一筆 **免費交易**在等你（由 Campaign Pool 提供首筆保證金）。\n\n### 你可以這樣開始\n- 回我「開始 campaign」進入完整流程\n- 或直接告訴我你關注的資產，我先幫你看市場動能");
+  }
+  return mkAsstText(zh
+    ? "我不確定你現在要的是哪一類任務。請選一個：\n- `開始 campaign`\n- `市場重點`\n- `我的倉位`\n- `教我開單`\n這樣我可以更精準回覆。"
+    : "I’m not fully sure which task you want. Choose one:\n- start campaign\n- market highlights\n- my portfolio\n- open a trade");
+}
+
+async function agentTurn(){
+  if(S.busy)return;S.busy=true;document.getElementById('sbtn').disabled=true;
+  showTyping();
+  try{
+    const last=S.hist.length?S.hist[S.hist.length-1].content:'';
+    let a;
+    if(SIM_MODE){
+      await new Promise(r=>setTimeout(r,250));
+      const sim=simReply(last);
+      a=(typeof sim==='string')?{role:'assistant',content:sim}:sim;
+    }else{
+      a=await callAPI(S.hist);
+    }
+    hideTyping();S.hist.push(a);renderAgent(a);
+  }catch(e){
+    hideTyping();
+    const last=S.hist.length?S.hist[S.hist.length-1].content:'';
+    const a={role:'assistant',content:fallbackReply(last)};
+    S.hist.push(a);
+    renderAgent(a);
+  }
+  S.busy=false;document.getElementById('sbtn').disabled=false;
+  document.getElementById('inp').focus();
+}
+
+function userMsg(text){
+  if(!text.trim()||S.busy)return;
+  document.getElementById('inp').value='';
+  document.getElementById('qchips').innerHTML='';
+  addBub('u',text);
+  if(!S.prefs.rememberHistory) S.hist=[];
+  S.hist.push({role:'user',content:text});
+  agentTurn();
+}
+function send(){const v=document.getElementById('inp').value.trim();if(v)userMsg(v);}
+
+// Candles
+(function(){const c=document.getElementById('candles');for(let i=0;i<50;i++){const d=document.createElement('div');d.className='c '+(Math.random()>.45?'u':'d');d.style.height=(20+Math.random()*140)+'px';c.appendChild(d);}})();
+loadPrefs();
+showScr('scr-wal');
+</script>
+</body>
+</html>
